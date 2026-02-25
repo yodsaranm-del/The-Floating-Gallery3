@@ -1,0 +1,1364 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Floating Gallery — White Cube</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300;1,400&family=DM+Sans:wght@300;400&display=swap" rel="stylesheet">
+<script src="https://aframe.io/releases/1.4.0/aframe.min.js"></script>
+
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #0a0a08; overflow: hidden; }
+
+/* ── LOADING ── */
+#loading {
+  position: fixed; inset: 0; z-index: 9999;
+  background: #f4f1ec;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  transition: opacity 1.8s ease;
+}
+.load-logo {
+  font-family: 'Cormorant Garamond', serif; font-weight: 300;
+  font-size: 1.4rem; letter-spacing: 0.55em; color: #1a1a1a;
+  text-transform: uppercase; margin-bottom: 0.3rem;
+}
+.load-sub {
+  font-family: 'Cormorant Garamond', serif; font-style: italic;
+  font-size: 0.78rem; letter-spacing: 0.2em; color: #aaa;
+  margin-bottom: 2.8rem;
+}
+.load-bar { width: 160px; height: 1px; background: #e0ddd6; position: relative; overflow: hidden; }
+.load-bar-fill {
+  position: absolute; top: 0; left: 0; height: 100%;
+  background: #1a1a1a; width: 0%;
+  transition: width 0.15s linear;
+}
+.load-pct {
+  font-family: 'DM Sans', sans-serif; font-size: 0.55rem;
+  color: #bbb; letter-spacing: 0.2em; margin-top: 0.8rem;
+  text-align: center;
+}
+
+/* ── HUD TOP ── */
+#hud-top {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+  display: flex; align-items: flex-start; justify-content: space-between;
+  padding: 1.6rem 2.2rem;
+  pointer-events: none;
+  opacity: 0; transition: opacity 1.2s ease;
+  background: linear-gradient(to bottom, rgba(244,241,236,0.7) 0%, transparent 100%);
+}
+#hud-top.show { opacity: 1; }
+.hud-gal {
+  font-family: 'Cormorant Garamond', serif; font-weight: 300;
+  font-size: 0.68rem; letter-spacing: 0.35em;
+  text-transform: uppercase; color: #2a2a2a;
+}
+.hud-hint {
+  font-family: 'Cormorant Garamond', serif; font-style: italic;
+  font-size: 0.6rem; color: #999; margin-top: 0.2rem; letter-spacing: 0.1em;
+}
+.hud-room {
+  font-family: 'Cormorant Garamond', serif; font-style: italic;
+  font-size: 0.62rem; color: #aaa; text-align: right; letter-spacing: 0.08em;
+}
+
+/* ── ARTWORK LABEL — museum wall card style ── */
+#art-label {
+  position: fixed; z-index: 200;
+  left: 2.4rem; bottom: 2.8rem;
+  pointer-events: none;
+  opacity: 0; transform: translateY(8px);
+  transition: opacity 0.5s ease, transform 0.5s ease;
+}
+#art-label.show { opacity: 1; transform: translateY(0); }
+
+.label-card {
+  background: rgba(244,241,236,0.96);
+  border-left: 2px solid #1a1a1a;
+  padding: 1rem 1.2rem 1rem 1.1rem;
+  max-width: 260px;
+  box-shadow: 0 4px 24px rgba(0,0,0,0.08);
+}
+.al-num {
+  font-family: 'DM Sans', sans-serif; font-weight: 300;
+  font-size: 0.55rem; letter-spacing: 0.25em; text-transform: uppercase;
+  color: #aaa; margin-bottom: 0.4rem;
+}
+.al-title {
+  font-family: 'Cormorant Garamond', serif; font-weight: 400;
+  font-size: 1.15rem; color: #1a1a1a; line-height: 1.2;
+  margin-bottom: 0.2rem;
+}
+.al-artist {
+  font-family: 'Cormorant Garamond', serif; font-style: italic;
+  font-size: 0.72rem; color: #777; margin-bottom: 0.65rem;
+}
+.al-divider {
+  width: 24px; height: 1px; background: #ccc; margin-bottom: 0.65rem;
+}
+.al-desc {
+  font-family: 'Cormorant Garamond', serif; font-weight: 300;
+  font-size: 0.72rem; color: #666; line-height: 1.75;
+}
+.al-medium {
+  font-family: 'DM Sans', sans-serif; font-weight: 300;
+  font-size: 0.55rem; letter-spacing: 0.12em; text-transform: uppercase;
+  color: #bbb; margin-top: 0.75rem;
+}
+
+/* ── CROSSHAIR ── */
+#crosshair {
+  position: fixed; z-index: 150;
+  top: 50%; left: 50%; transform: translate(-50%, -50%);
+  pointer-events: none; width: 28px; height: 28px;
+}
+#crosshair svg { display: block; }
+.ch-ring { transition: stroke-dashoffset 0.04s linear; }
+
+/* ── TELEPORT HINT ── */
+#tp-hint {
+  position: fixed; z-index: 100;
+  bottom: 1.6rem; left: 50%; transform: translateX(-50%);
+  font-family: 'Cormorant Garamond', serif; font-style: italic;
+  font-size: 0.6rem; letter-spacing: 0.15em; color: rgba(100,90,80,0.5);
+  pointer-events: none; opacity: 0; transition: opacity 0.5s;
+}
+#tp-hint.show { opacity: 1; }
+
+/* ── AUDIO TOGGLE ── */
+#audio-btn {
+  position: fixed; z-index: 200;
+  bottom: 1.6rem; right: 2rem;
+  background: rgba(244,241,236,0.88);
+  border: 1px solid rgba(26,26,26,0.12);
+  border-radius: 2px;
+  padding: 0.45rem 0.85rem;
+  cursor: pointer;
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 0.6rem; letter-spacing: 0.2em;
+  text-transform: uppercase; color: #555;
+  opacity: 0; transition: opacity 0.8s ease, background 0.2s;
+  display: flex; align-items: center; gap: 0.5rem;
+  box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+}
+#audio-btn.show { opacity: 1; }
+#audio-btn:hover { background: rgba(244,241,236,1); color: #1a1a1a; }
+.audio-icon { font-size: 0.9rem; line-height: 1; }
+#audio-btn.muted .audio-icon::before { content: '♪'; opacity: 0.38; }
+#audio-btn:not(.muted) .audio-icon::before { content: '♫'; }
+</style>
+
+<script>
+/* ════════════════════════════════════════
+   COMPONENT: float-idle
+   FIX: ใช้ tick-based sin wave แทน a-animation
+   เพื่อให้ phase offset ทำงานถูกต้อง 100%
+════════════════════════════════════════ */
+AFRAME.registerComponent('float-idle', {
+  schema: {
+    speed: { type: 'number', default: 3000 },
+    amp:   { type: 'number', default: 0.07 },
+    phase: { type: 'number', default: 0 }
+  },
+  init() {
+    this.baseY = this.el.object3D.position.y;
+    this.t = this.data.phase;
+  },
+  tick(time) {
+    const { speed, amp } = this.data;
+    this.el.object3D.position.y = this.baseY + Math.sin((time / speed) * Math.PI * 2 + this.data.phase) * amp;
+  }
+});
+
+/* ════════════════════════════════════════
+   COMPONENT: spin-idle
+   FIX: tick-based หมุน — ไม่ขัดกับ rotation attribute
+════════════════════════════════════════ */
+AFRAME.registerComponent('spin-idle', {
+  schema: {
+    speed: { type: 'number', default: 10000 }, // ms per revolution
+    axis:  { type: 'string', default: 'y' }
+  },
+  tick(time) {
+    const deg = (time / this.data.speed) * 360;
+    const obj = this.el.object3D;
+    if (this.data.axis === 'y') obj.rotation.y = (deg * Math.PI) / 180;
+    else if (this.data.axis === 'x') obj.rotation.x = (deg * Math.PI) / 180;
+  }
+});
+
+/* ════════════════════════════════════════
+   COMPONENT: artwork
+   Hover → show 2D museum label card
+════════════════════════════════════════ */
+AFRAME.registerComponent('artwork', {
+  schema: {
+    num:    { type: 'string', default: '' },
+    title:  { type: 'string', default: '' },
+    artist: { type: 'string', default: '' },
+    year:   { type: 'string', default: '' },
+    medium: { type: 'string', default: '' },
+    desc:   { type: 'string', default: '' }
+  },
+  init() {
+    const d = this.data;
+    const label  = document.getElementById('art-label');
+    const ring   = document.getElementById('ch-ring');
+    const dot    = document.getElementById('ch-dot');
+    const circumference = 2 * Math.PI * 10; // r=10 → ~62.8
+
+    let timer = null;
+    let pct   = 0;
+
+    const showLabel = () => {
+      document.getElementById('al-num').textContent    = d.num;
+      document.getElementById('al-title').textContent  = d.title;
+      document.getElementById('al-artist').textContent = d.artist + ', ' + d.year;
+      document.getElementById('al-desc').textContent   = d.desc;
+      document.getElementById('al-medium').textContent = d.medium;
+      label.classList.add('show');
+    };
+    const hideLabel = () => label.classList.remove('show');
+
+    const startGaze = () => {
+      pct = 0;
+      // scale up artwork
+      this.el.setAttribute('animation__hover', {
+        property: 'scale', to: '1.06 1.06 1.06', dur: 350, easing: 'easeOutBack'
+      });
+      // Show label immediately and fill ring simultaneously
+      showLabel();
+      timer = setInterval(() => {
+        pct = Math.min(pct + circumference / 30, circumference);
+        ring.style.strokeDashoffset = circumference - pct;
+        dot.setAttribute('r', '2');
+        if (pct >= circumference) { clearInterval(timer); }
+      }, 40);
+    };
+
+    const endGaze = () => {
+      clearInterval(timer);
+      pct = 0;
+      ring.style.strokeDashoffset = circumference;
+      dot.setAttribute('r', '1.5');
+      hideLabel();
+      this.el.setAttribute('animation__leave', {
+        property: 'scale', to: '1 1 1', dur: 300, easing: 'easeOutSine'
+      });
+    };
+
+    this.el.addEventListener('mouseenter', startGaze);
+    this.el.addEventListener('mouseleave', endGaze);
+  }
+});
+
+/* ════════════════════════════════════════
+   COMPONENT: teleport-to
+   FIX: renamed ไม่ชน built-in, smooth camera move
+════════════════════════════════════════ */
+AFRAME.registerComponent('teleport-to', {
+  schema: { pos: { type: 'string', default: '0 0 0' } },
+  init() {
+    this.el.addEventListener('click', () => {
+      const [x, y, z] = this.data.pos.split(' ').map(Number);
+      const rig = document.getElementById('rig');
+      // smooth lerp via animation
+      rig.setAttribute('animation__tp', {
+        property: 'position',
+        to: `${x} ${y} ${z}`,
+        dur: 650, easing: 'easeInOutCubic'
+      });
+    });
+  }
+});
+
+/* ════════════════════════════════════════
+   COMPONENT: breathe (scale pulse)
+════════════════════════════════════════ */
+AFRAME.registerComponent('breathe', {
+  schema: { speed: { type: 'number', default: 1800 }, amp: { type: 'number', default: 0.25 } },
+  init() { this.t = 0; },
+  tick(time) {
+    const s = 1 + Math.sin((time / this.data.speed) * Math.PI * 2) * this.data.amp;
+    this.el.object3D.scale.set(s, s, s);
+  }
+});
+
+/* ════════════════════════════════════════
+   LOADING SCREEN
+   FIX: เช็ค scene.hasLoaded ก่อน — ป้องกัน event
+   ถูก fire ไปก่อนที่จะผูก listener ทัน
+════════════════════════════════════════ */
+function dismissLoading() {
+  const fill   = document.querySelector('.load-bar-fill');
+  const pctEl  = document.querySelector('.load-pct');
+  const screen = document.getElementById('loading');
+  if (!screen || screen.style.display === 'none') return; // ป้องกัน double-call
+  clearInterval(window._loadIv);
+  fill.style.width  = '100%';
+  pctEl.textContent = '100%';
+  setTimeout(() => {
+    screen.style.opacity = '0';
+    setTimeout(() => {
+      screen.style.display = 'none';
+      document.getElementById('hud-top').classList.add('show');
+      document.getElementById('tp-hint').classList.add('show');
+      // Show audio button
+      const btn = document.getElementById('audio-btn');
+      if (btn) btn.classList.add('show');
+      // Start ambience on first interaction (browser autoplay policy)
+      const startOnce = () => {
+        startAmbience();
+        if (btn) { btn.classList.remove('muted'); btn.querySelector('.audio-label').textContent = 'Sound On'; }
+        document.removeEventListener('click', startOnce);
+        document.removeEventListener('keydown', startOnce);
+      };
+      document.addEventListener('click', startOnce);
+      document.addEventListener('keydown', startOnce);
+    }, 1800);
+  }, 400);
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  const fill  = document.querySelector('.load-bar-fill');
+  const pctEl = document.querySelector('.load-pct');
+  let n = 0;
+
+  // Animate progress bar (fake progress)
+  window._loadIv = setInterval(() => {
+    n = Math.min(n + Math.random() * 12, 90);
+    fill.style.width  = n + '%';
+    pctEl.textContent = Math.round(n) + '%';
+  }, 100);
+
+  const scene = document.querySelector('a-scene');
+
+  // Case 1: scene loaded already (ถ้า A-Frame เร็วมาก)
+  if (scene.hasLoaded) {
+    dismissLoading();
+    return;
+  }
+
+  // Case 2: รอ loaded event
+  scene.addEventListener('loaded', dismissLoading, { once: true });
+
+  // Case 3: Fallback — ถ้า 8 วินาทียังไม่ fire ก็ dismiss เลย
+  setTimeout(dismissLoading, 8000);
+});
+
+/* ════════════════════════════════════════════════════════════════
+   PROCEDURAL TEXTURE GENERATION
+   All textures built via Canvas API — no external images needed
+════════════════════════════════════════════════════════════════ */
+
+function makeCanvas(w, h) {
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  return c;
+}
+
+/* ── FLOOR: Polished Travertine Marble ── */
+function genFloorTexture() {
+  const c = makeCanvas(512, 512);
+  const ctx = c.getContext('2d');
+
+  // Base warm stone
+  ctx.fillStyle = '#cdc8bb';
+  ctx.fillRect(0, 0, 512, 512);
+
+  // Marble veining using layered bezier curves
+  const veins = [
+    { color: 'rgba(200,192,175,0.55)', lw: 1.2 },
+    { color: 'rgba(215,208,195,0.45)', lw: 0.7 },
+    { color: 'rgba(185,178,162,0.35)', lw: 0.5 },
+    { color: 'rgba(240,235,225,0.3)',  lw: 1.8 },
+  ];
+  for (let v = 0; v < 22; v++) {
+    const vd = veins[v % veins.length];
+    ctx.beginPath();
+    ctx.strokeStyle = vd.color;
+    ctx.lineWidth = vd.lw;
+    const sx = Math.random() * 512, sy = Math.random() * 512;
+    ctx.moveTo(sx, sy);
+    for (let s = 0; s < 4; s++) {
+      ctx.bezierCurveTo(
+        sx + (Math.random()-0.5)*200, sy + Math.random()*100,
+        sx + (Math.random()-0.5)*250, sy + Math.random()*120,
+        sx + (Math.random()-0.5)*300, sy + 80 + Math.random()*180
+      );
+    }
+    ctx.stroke();
+  }
+
+  // Tile grid lines
+  ctx.strokeStyle = 'rgba(180,172,158,0.4)';
+  ctx.lineWidth = 1;
+  for (let i = 0; i <= 512; i += 128) {
+    ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 512); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(512, i); ctx.stroke();
+  }
+
+  // Subtle noise grain
+  const imgd = ctx.getImageData(0, 0, 512, 512);
+  for (let i = 0; i < imgd.data.length; i += 4) {
+    const n = (Math.random() - 0.5) * 14;
+    imgd.data[i]   = Math.min(255, Math.max(0, imgd.data[i]   + n));
+    imgd.data[i+1] = Math.min(255, Math.max(0, imgd.data[i+1] + n));
+    imgd.data[i+2] = Math.min(255, Math.max(0, imgd.data[i+2] + n));
+  }
+  ctx.putImageData(imgd, 0, 0);
+
+  c.id = 'tex-floor';
+  return c;
+}
+
+/* ── WALL: Fine Venetian Plaster ── */
+function genWallTexture() {
+  const c = makeCanvas(512, 512);
+  const ctx = c.getContext('2d');
+
+  ctx.fillStyle = '#f2efe8';
+  ctx.fillRect(0, 0, 512, 512);
+
+  // Plaster layering — random short strokes
+  for (let i = 0; i < 1800; i++) {
+    const x = Math.random() * 512;
+    const y = Math.random() * 512;
+    const len = 8 + Math.random() * 32;
+    const ang = Math.random() * Math.PI;
+    const alpha = 0.015 + Math.random() * 0.04;
+    const bright = Math.random() > 0.5;
+    ctx.strokeStyle = bright
+      ? `rgba(255,252,244,${alpha})`
+      : `rgba(200,194,182,${alpha})`;
+    ctx.lineWidth = 0.5 + Math.random() * 1.5;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + Math.cos(ang) * len, y + Math.sin(ang) * len);
+    ctx.stroke();
+  }
+
+  // Subtle horizontal bands (light bounce from floor)
+  const grad = ctx.createLinearGradient(0, 0, 0, 512);
+  grad.addColorStop(0,   'rgba(255,253,248,0.08)');
+  grad.addColorStop(0.7, 'rgba(240,236,228,0.04)');
+  grad.addColorStop(1,   'rgba(220,215,205,0.12)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 512, 512);
+
+  // Fine noise
+  const imgd = ctx.getImageData(0, 0, 512, 512);
+  for (let i = 0; i < imgd.data.length; i += 4) {
+    const n = (Math.random() - 0.5) * 8;
+    imgd.data[i]   = Math.min(255, Math.max(0, imgd.data[i]   + n));
+    imgd.data[i+1] = Math.min(255, Math.max(0, imgd.data[i+1] + n));
+    imgd.data[i+2] = Math.min(255, Math.max(0, imgd.data[i+2] + n));
+  }
+  ctx.putImageData(imgd, 0, 0);
+
+  c.id = 'tex-wall';
+  return c;
+}
+
+/* ── CEILING: Smooth White Stucco ── */
+function genCeilingTexture() {
+  const c = makeCanvas(256, 256);
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#f6f4f0';
+  ctx.fillRect(0, 0, 256, 256);
+
+  for (let i = 0; i < 400; i++) {
+    const x = Math.random() * 256, y = Math.random() * 256;
+    const r = 1 + Math.random() * 4;
+    const alpha = 0.015 + Math.random() * 0.025;
+    ctx.fillStyle = `rgba(230,226,218,${alpha})`;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+  }
+
+  const imgd = ctx.getImageData(0, 0, 256, 256);
+  for (let i = 0; i < imgd.data.length; i += 4) {
+    const n = (Math.random() - 0.5) * 5;
+    imgd.data[i]   = Math.min(255, Math.max(0, imgd.data[i]   + n));
+    imgd.data[i+1] = Math.min(255, Math.max(0, imgd.data[i+1] + n));
+    imgd.data[i+2] = Math.min(255, Math.max(0, imgd.data[i+2] + n));
+  }
+  ctx.putImageData(imgd, 0, 0);
+  c.id = 'tex-ceiling';
+  return c;
+}
+
+/* ── PEDESTAL: Polished Pale Concrete ── */
+function genPedestalTexture() {
+  const c = makeCanvas(256, 256);
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#eeebe4';
+  ctx.fillRect(0, 0, 256, 256);
+
+  // Aggregate speckle
+  for (let i = 0; i < 600; i++) {
+    const x = Math.random() * 256, y = Math.random() * 256;
+    const r = 0.5 + Math.random() * 2;
+    const g = 180 + Math.floor(Math.random() * 50);
+    ctx.fillStyle = `rgba(${g},${g-5},${g-12},0.12)`;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+  }
+  // Form lines
+  ctx.strokeStyle = 'rgba(200,195,185,0.25)';
+  ctx.lineWidth = 0.6;
+  for (let y = 0; y < 256; y += 22) {
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(256, y + (Math.random()-0.5)*3); ctx.stroke();
+  }
+
+  const imgd = ctx.getImageData(0, 0, 256, 256);
+  for (let i = 0; i < imgd.data.length; i += 4) {
+    const n = (Math.random() - 0.5) * 10;
+    imgd.data[i]   = Math.min(255, Math.max(0, imgd.data[i]   + n));
+    imgd.data[i+1] = Math.min(255, Math.max(0, imgd.data[i+1] + n));
+    imgd.data[i+2] = Math.min(255, Math.max(0, imgd.data[i+2] + n));
+  }
+  ctx.putImageData(imgd, 0, 0);
+  c.id = 'tex-ped';
+  return c;
+}
+
+/* ── WOOD BENCH: Warm Oak ── */
+function genWoodTexture() {
+  const c = makeCanvas(256, 128);
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#8a7a60';
+  ctx.fillRect(0, 0, 256, 128);
+
+  // Wood grain rings
+  for (let i = 0; i < 35; i++) {
+    const ox = 80 + Math.random() * 100, oy = 64 + (Math.random()-0.5)*40;
+    const rx = 20 + i * 7, ry = 6 + i * 1.5;
+    const alpha = 0.04 + Math.random() * 0.06;
+    const dark = Math.random() > 0.5;
+    ctx.strokeStyle = dark ? `rgba(60,42,18,${alpha})` : `rgba(160,130,80,${alpha})`;
+    ctx.lineWidth = 0.5 + Math.random();
+    ctx.beginPath(); ctx.ellipse(ox, oy, rx, ry, 0, 0, Math.PI * 2); ctx.stroke();
+  }
+  // Long grain lines
+  for (let i = 0; i < 20; i++) {
+    const y = Math.random() * 128;
+    ctx.strokeStyle = `rgba(70,50,20,0.07)`;
+    ctx.lineWidth = 0.4;
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(256, y + (Math.random()-0.5)*8); ctx.stroke();
+  }
+  c.id = 'tex-wood';
+  return c;
+}
+
+/* Register all canvases as Three.js textures via A-Frame asset system */
+function injectTextures() {
+  const assets = document.querySelector('a-assets');
+
+  const textures = {
+    'tex-floor':   genFloorTexture(),
+    'tex-wall':    genWallTexture(),
+    'tex-ceiling': genCeilingTexture(),
+    'tex-ped':     genPedestalTexture(),
+    'tex-wood':    genWoodTexture(),
+  };
+
+  Object.values(textures).forEach(c => {
+    c.style.display = 'none';
+    assets.appendChild(c);
+  });
+
+  // Apply textures to scene elements after scene loads
+  const scene = document.querySelector('a-scene');
+  const applyTextures = () => {
+    // Floor
+    const floor = document.querySelector('a-plane[width="17"]');
+    if (floor) floor.setAttribute('material', 'src:#tex-floor; roughness:0.42; metalness:0.05; repeat:4 3.5');
+
+    // Floor border trim
+    const trim = document.querySelector('a-box[width="17"][height="0.012"]');
+    if (trim) trim.setAttribute('material', 'src:#tex-floor; roughness:0.38; metalness:0.06; repeat:4 0.5');
+
+    // Ceiling
+    const ceiling = document.querySelector('a-plane[height="15"][rotation="90 0 0"]');
+    if (ceiling) ceiling.setAttribute('material', 'src:#tex-ceiling; roughness:0.95; metalness:0; repeat:5 4.5');
+
+    // Back wall
+    const backWall = document.querySelector('a-box[position="0 2.3 -6.5"]');
+    if (backWall) backWall.setAttribute('material', 'src:#tex-wall; roughness:0.92; metalness:0; repeat:5 1.4; color:#f4f1eb');
+
+    // Left wall
+    const leftWall = document.querySelector('a-box[position="-8.4 2.3 0.5"]');
+    if (leftWall) leftWall.setAttribute('material', 'src:#tex-wall; roughness:0.92; metalness:0; repeat:4 1.4; color:#f4f1eb');
+
+    // Right wall
+    const rightWall = document.querySelector('a-box[position="8.4 2.3 0.5"]');
+    if (rightWall) rightWall.setAttribute('material', 'src:#tex-wall; roughness:0.92; metalness:0; repeat:4 1.4; color:#f4f1eb');
+
+    // Front wall sections
+    document.querySelectorAll('a-box[position="-5.5 2.3 7.4"], a-box[position=" 5.5 2.3 7.4"], a-box[position="0 3.95 7.4"]')
+      .forEach(el => el.setAttribute('material', 'src:#tex-wall; roughness:0.92; metalness:0; repeat:2 1.3; color:#f4f1eb'));
+
+    // Pedestals (all m-ped mixins → apply tex-ped)
+    document.querySelectorAll('[mixin="m-ped"]').forEach(el => {
+      el.setAttribute('material', 'src:#tex-ped; roughness:0.15; metalness:0.05; color:#f0ede6');
+    });
+
+    // Bench seat (wood)
+    const bench = document.querySelector('a-box[width="2.0"][height="0.055"]');
+    if (bench) bench.setAttribute('material', 'src:#tex-wood; roughness:0.72; metalness:0.02; repeat:3 1');
+
+    // Exterior ground
+    const extGround = document.querySelector('a-plane[position="0 0 20"]');
+    if (extGround) extGround.setAttribute('material', 'src:#tex-floor; roughness:0.85; metalness:0; repeat:8 5; color:#ccc8be');
+  };
+
+  if (scene.hasLoaded) applyTextures();
+  else scene.addEventListener('loaded', applyTextures, { once: true });
+}
+
+document.addEventListener('DOMContentLoaded', injectTextures);
+
+
+/* ════════════════════════════════════════════════════════════════
+   AMBIENT GALLERY SOUNDSCAPE — Web Audio API
+   Generates: reverberant hall drone + subtle HVAC hiss +
+              occasional distant footstep impulses
+════════════════════════════════════════════════════════════════ */
+
+let _audioCtx = null;
+let _masterGain = null;
+let _running = false;
+let _nodes = [];
+
+function buildConvolver(ctx) {
+  // Synthetic impulse response for large-room reverb
+  const len = ctx.sampleRate * 3.2;
+  const buf = ctx.createBuffer(2, len, ctx.sampleRate);
+  for (let ch = 0; ch < 2; ch++) {
+    const d = buf.getChannelData(ch);
+    for (let i = 0; i < len; i++) {
+      d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.4);
+    }
+  }
+  const conv = ctx.createConvolver();
+  conv.buffer = buf;
+  return conv;
+}
+
+function startAmbience() {
+  if (_running) return;
+  _running = true;
+
+  _audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  const ctx = _audioCtx;
+
+  _masterGain = ctx.createGain();
+  _masterGain.gain.value = 0;
+  _masterGain.connect(ctx.destination);
+
+  // Fade in
+  _masterGain.gain.setTargetAtTime(0.38, ctx.currentTime, 2.8);
+
+  const reverb = buildConvolver(ctx);
+  reverb.connect(_masterGain);
+
+  const dryGain = ctx.createGain();
+  dryGain.gain.value = 0.12;
+  dryGain.connect(_masterGain);
+
+  // ── Layer 1: Low hall drone (two detuned oscillators) ──
+  [55, 55.18].forEach((freq, i) => {
+    const osc = ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.value = freq;
+    const g = ctx.createGain();
+    g.gain.value = i === 0 ? 0.22 : 0.14;
+    osc.connect(g);
+    g.connect(reverb);
+    osc.start();
+    _nodes.push(osc, g);
+  });
+
+  // ── Layer 2: HVAC white noise hiss (bandpass filtered) ──
+  const bufSize = ctx.sampleRate * 2;
+  const noiseBuf = ctx.createBuffer(1, bufSize, ctx.sampleRate);
+  const nData = noiseBuf.getChannelData(0);
+  for (let i = 0; i < bufSize; i++) nData[i] = Math.random() * 2 - 1;
+
+  const noiseSource = ctx.createBufferSource();
+  noiseSource.buffer = noiseBuf;
+  noiseSource.loop = true;
+
+  const bpf = ctx.createBiquadFilter();
+  bpf.type = 'bandpass';
+  bpf.frequency.value = 280;
+  bpf.Q.value = 0.35;
+
+  const noiseGain = ctx.createGain();
+  noiseGain.gain.value = 0.045;
+
+  noiseSource.connect(bpf);
+  bpf.connect(noiseGain);
+  noiseGain.connect(dryGain);
+  noiseGain.connect(reverb);
+  noiseSource.start();
+  _nodes.push(noiseSource, bpf, noiseGain);
+
+  // ── Layer 3: High-freq air shimmer ──
+  const shimmerBuf = ctx.createBuffer(1, bufSize, ctx.sampleRate);
+  const sData = shimmerBuf.getChannelData(0);
+  for (let i = 0; i < bufSize; i++) sData[i] = Math.random() * 2 - 1;
+  const shimmerSrc = ctx.createBufferSource();
+  shimmerSrc.buffer = shimmerBuf;
+  shimmerSrc.loop = true;
+  const hpf = ctx.createBiquadFilter();
+  hpf.type = 'highpass';
+  hpf.frequency.value = 6000;
+  const shimGain = ctx.createGain();
+  shimGain.gain.value = 0.018;
+  shimmerSrc.connect(hpf);
+  hpf.connect(shimGain);
+  shimGain.connect(reverb);
+  shimmerSrc.start();
+  _nodes.push(shimmerSrc, hpf, shimGain);
+
+  // ── Layer 4: Occasional distant footstep / click impulses ──
+  function scheduleFootstep() {
+    const delay = 4000 + Math.random() * 9000;
+    setTimeout(() => {
+      if (!_running) return;
+      const click = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 0.04), ctx.sampleRate);
+      const cd = click.getChannelData(0);
+      for (let i = 0; i < cd.length; i++) {
+        cd[i] = (Math.random() * 2 - 1) * Math.exp(-i / (cd.length * 0.18));
+      }
+      const csrc = ctx.createBufferSource();
+      csrc.buffer = click;
+      const cg = ctx.createGain();
+      cg.gain.value = 0.06 + Math.random() * 0.08;
+      csrc.connect(cg);
+      cg.connect(reverb);
+      csrc.start();
+      scheduleFootstep();
+    }, delay);
+  }
+  scheduleFootstep();
+
+  _nodes.push(reverb, dryGain);
+}
+
+function stopAmbience() {
+  if (!_running || !_audioCtx) return;
+  _masterGain.gain.setTargetAtTime(0, _audioCtx.currentTime, 1.2);
+  setTimeout(() => {
+    _nodes.forEach(n => { try { n.disconnect(); } catch(e) {} });
+    _nodes = [];
+    _audioCtx.close();
+    _audioCtx = null;
+    _masterGain = null;
+    _running = false;
+  }, 2500);
+}
+
+function toggleAudio() {
+  const btn = document.getElementById('audio-btn');
+  if (_running) {
+    stopAmbience();
+    btn.classList.add('muted');
+    btn.querySelector('.audio-label').textContent = 'Sound Off';
+  } else {
+    startAmbience();
+    btn.classList.remove('muted');
+    btn.querySelector('.audio-label').textContent = 'Sound On';
+  }
+}
+
+// Audio start is integrated into dismissLoading above
+
+</script>
+</head>
+<body>
+
+<!-- ── LOADING ── -->
+<div id="loading">
+  <div class="load-logo">The Floating Gallery</div>
+  <div class="load-sub">หอศิลป์ลอยฟ้า &ensp;·&ensp; Collection I</div>
+  <div class="load-bar"><div class="load-bar-fill"></div></div>
+  <div class="load-pct">0%</div>
+</div>
+
+<!-- ── HUD TOP ── -->
+<div id="hud-top">
+  <div>
+    <div class="hud-gal">The Floating Gallery</div>
+    <div class="hud-hint">เล็งกากบาทไปที่ชิ้นงานเพื่ออ่านข้อมูล · คลิกวงแหวนบนพื้นเพื่อเดินเข้าใกล้</div>
+  </div>
+  <div class="hud-room">ห้องจัดแสดงหลัก<br><span style="font-size:0.55rem;color:#ccc">Main Gallery · 2025</span></div>
+</div>
+
+<!-- ── ARTWORK LABEL (Museum Wall Card) ── -->
+<div id="art-label">
+  <div class="label-card">
+    <div id="al-num" class="al-num"></div>
+    <div id="al-title" class="al-title"></div>
+    <div id="al-artist" class="al-artist"></div>
+    <div class="al-divider"></div>
+    <div id="al-desc" class="al-desc"></div>
+    <div id="al-medium" class="al-medium"></div>
+  </div>
+</div>
+
+<!-- ── CROSSHAIR ── -->
+<div id="crosshair">
+  <svg width="28" height="28" viewBox="0 0 28 28">
+    <!-- progress ring -->
+    <circle id="ch-ring" class="ch-ring"
+      cx="14" cy="14" r="10"
+      fill="none" stroke="rgba(26,26,26,0.7)" stroke-width="1.2"
+      stroke-linecap="round"
+      stroke-dasharray="62.8" stroke-dashoffset="62.8"
+      transform="rotate(-90 14 14)"/>
+    <!-- outer static ring -->
+    <circle cx="14" cy="14" r="10"
+      fill="none" stroke="rgba(26,26,26,0.15)" stroke-width="0.8"/>
+    <!-- center dot -->
+    <circle id="ch-dot" cx="14" cy="14" r="1.5"
+      fill="rgba(26,26,26,0.55)"/>
+  </svg>
+</div>
+
+<!-- ── TELEPORT HINT ── -->
+<div id="tp-hint">กดที่วงแหวนบนพื้นเพื่อเดินเข้าใกล้</div>
+
+<!-- ── AUDIO TOGGLE BUTTON ── -->
+<button id="audio-btn" class="muted" onclick="toggleAudio()">
+  <span class="audio-icon"></span>
+  <span class="audio-label">Sound Off</span>
+</button>
+
+
+<!-- ═══════════════════════════════════════════
+     A-SCENE
+═══════════════════════════════════════════ -->
+<a-scene
+  renderer="antialias:true; colorManagement:true; physicallyCorrectLights:true; shadowMapEnabled:true; shadowMapType:pcfsoft; highRefreshRate:true;"
+  raycaster="objects:.interactive"
+  fog="type:linear; color:#ede9e2; near:14; far:32"
+  background="color:#f4f1eb"
+  vr-mode-ui="enabled:true"
+  loading-screen="enabled:false">
+
+  <!-- ═══ ASSETS ═══ -->
+  <a-assets timeout="15000">
+    <a-mixin id="m-wall"
+      material="color:#f4f1eb; roughness:0.95; metalness:0; side:double">
+    </a-mixin>
+    <a-mixin id="m-floor"
+      material="color:#dbd6cc; roughness:0.55; metalness:0.04">
+    </a-mixin>
+    <a-mixin id="m-ped"
+      material="color:#f0ede6; roughness:0.12; metalness:0.06">
+    </a-mixin>
+    <a-mixin id="m-dark"
+      material="color:#181614; roughness:0.55; metalness:0.4">
+    </a-mixin>
+  </a-assets>
+
+  <!-- ═══ SKY / EXTERIOR ═══ -->
+  <!-- Soft warm sky gradient via large sphere -->
+  <a-sky color="#e8e4dc" radius="50"></a-sky>
+
+  <!-- Exterior ground plane (visible through entrance) -->
+  <a-plane position="0 0 20" rotation="-90 0 0" width="60" height="30"
+    material="color:#ccc8be; roughness:0.8; metalness:0">
+  </a-plane>
+
+  <!-- Distant horizon fog wall (softens background) -->
+  <a-plane position="0 8 28" width="60" height="24"
+    material="color:#ede9e2; opacity:0.85; transparent:true; roughness:1">
+  </a-plane>
+
+  <!-- ═══ CAMERA RIG — Human Scale 1.6m ═══ -->
+  <a-entity id="rig" position="0 0 5">
+    <a-camera position="0 1.6 0"
+      look-controls="pointerLockEnabled:false"
+      wasd-controls="acceleration:22"
+      near="0.05" far="50">
+      <!--
+        FIX: cursor ต้องอยู่ใน camera และใช้ raycaster="objects:.interactive"
+        เดียวกันกับ scene — ใช้ invisible sphere แทน geometry เพื่อไม่รบกวน crosshair SVG
+      -->
+      <a-entity
+        cursor="fuse:false"
+        raycaster="objects:.interactive; far:16; origin:0 0 0; direction:0 0 -1"
+        position="0 0 -1"
+        geometry="primitive:sphere; radius:0.001"
+        material="opacity:0; transparent:true">
+      </a-entity>
+    </a-camera>
+  </a-entity>
+
+
+  <!-- ═══════════════════════════════════════════
+       ROOM ARCHITECTURE — White Cube Gallery
+  ═══════════════════════════════════════════ -->
+
+  <!-- FLOOR — polished stone -->
+  <a-plane position="0 0 0.5" rotation="-90 0 0" width="17" height="15"
+    material="color:#d8d3c9; roughness:0.45; metalness:0.06"
+    receive-shadow="true">
+  </a-plane>
+
+  <!-- Floor border trim -->
+  <a-box position="0 0.006 0.5" width="17" height="0.012" depth="15"
+    material="color:#ccc8be; roughness:0.5; metalness:0.05">
+  </a-box>
+
+  <!-- Subtle floor grid (parquet lines) -->
+  <a-entity id="floor-grid" position="0 0.013 0.5">
+    <a-box width="17"   height="0.005" depth="0.01" position="0 0 -3" material="color:#c8c3b8; opacity:0.5; transparent:true"></a-box>
+    <a-box width="17"   height="0.005" depth="0.01" position="0 0  0" material="color:#c8c3b8; opacity:0.5; transparent:true"></a-box>
+    <a-box width="17"   height="0.005" depth="0.01" position="0 0  3" material="color:#c8c3b8; opacity:0.5; transparent:true"></a-box>
+    <a-box width="0.01" height="0.005" depth="15"   position="-3 0 0" material="color:#c8c3b8; opacity:0.5; transparent:true"></a-box>
+    <a-box width="0.01" height="0.005" depth="15"   position=" 0 0 0" material="color:#c8c3b8; opacity:0.5; transparent:true"></a-box>
+    <a-box width="0.01" height="0.005" depth="15"   position=" 3 0 0" material="color:#c8c3b8; opacity:0.5; transparent:true"></a-box>
+  </a-entity>
+
+  <!-- CEILING -->
+  <a-plane position="0 4.6 0.5" rotation="90 0 0" width="17" height="15"
+    material="color:#f7f5f0; roughness:1; metalness:0; side:double">
+  </a-plane>
+
+  <!-- BACK WALL -->
+  <a-box position="0 2.3 -6.5" width="17" height="4.6" depth="0.18"
+    mixin="m-wall">
+  </a-box>
+
+  <!-- LEFT WALL (solid) -->
+  <a-box position="-8.4 2.3 0.5" width="0.18" height="4.6" depth="15"
+    mixin="m-wall">
+  </a-box>
+
+  <!-- RIGHT WALL (solid) -->
+  <a-box position="8.4 2.3 0.5" width="0.18" height="4.6" depth="15"
+    mixin="m-wall">
+  </a-box>
+
+  <!-- FRONT WALL — entrance opening 2.4m wide, 2.8m tall -->
+  <a-box position="-5.5 2.3 7.4" width="6.2" height="4.6" depth="0.18" mixin="m-wall"></a-box>
+  <a-box position=" 5.5 2.3 7.4" width="6.2" height="4.6" depth="0.18" mixin="m-wall"></a-box>
+  <!-- lintel above entrance -->
+  <a-box position="0 3.95 7.4" width="2.4" height="0.9" depth="0.18" mixin="m-wall"></a-box>
+
+  <!-- BASEBOARD -->
+  <a-box position="0 0.07 -6.41"  width="17"  height="0.14" depth="0.04" material="color:#e6e2db"></a-box>
+  <a-box position="-8.31 0.07 0.5" width="0.04" height="0.14" depth="15" material="color:#e6e2db"></a-box>
+  <a-box position=" 8.31 0.07 0.5" width="0.04" height="0.14" depth="15" material="color:#e6e2db"></a-box>
+
+  <!-- CROWN MOLDING -->
+  <a-box position="0 4.53 -6.41"  width="17"  height="0.14" depth="0.06" material="color:#ece8e1"></a-box>
+  <a-box position="-8.31 4.53 0.5" width="0.06" height="0.14" depth="15" material="color:#ece8e1"></a-box>
+  <a-box position=" 8.31 4.53 0.5" width="0.06" height="0.14" depth="15" material="color:#ece8e1"></a-box>
+
+
+  <!-- ═══════════════════════════════════════════
+       LIGHTING — Museum Three-Point + Spotlights
+  ═══════════════════════════════════════════ -->
+
+  <!-- Very low ambient — let spots do the work -->
+  <a-light type="ambient" color="#fff6ee" intensity="0.28"></a-light>
+
+  <!-- Soft ceiling fill (simulate skylight) -->
+  <a-light type="directional" color="#fff8f2" intensity="0.45"
+    position="0 8 2">
+  </a-light>
+
+  <!-- KEY: main fill from front-above -->
+  <a-light type="spot" color="#fff8f0" intensity="1.4"
+    position="0 4.4 4" target="#rig"
+    penumbra="0.7" angle="40"
+    cast-shadow="true"
+    shadow-map-width="512" shadow-map-height="512">
+  </a-light>
+
+  <!-- RIM / BACK: cool blue edge light -->
+  <a-light type="directional" color="#cce0ff" intensity="0.28"
+    position="0 2 -9">
+  </a-light>
+
+  <!-- ARTWORK SPOTLIGHTS — tight, warm, dramatic -->
+  <!-- Art 1 (Torus Knot, left) -->
+  <a-light type="spot" color="#fff9f0" intensity="2.8"
+    position="-3.5 4.3 1.2"
+    target="#aw1-target"
+    penumbra="0.45" angle="20"
+    cast-shadow="true"
+    shadow-map-width="1024" shadow-map-height="1024">
+  </a-light>
+  <a-entity id="aw1-target" position="-2.8 1.55 -0.5"></a-entity>
+
+  <!-- Art 2 (Diamond, center) -->
+  <a-light type="spot" color="#fff9f0" intensity="2.8"
+    position="0.3 4.3 1.0"
+    target="#aw2-target"
+    penumbra="0.45" angle="20"
+    cast-shadow="true">
+  </a-light>
+  <a-entity id="aw2-target" position="0 1.55 -0.5"></a-entity>
+
+  <!-- Art 3 (Ring, right) -->
+  <a-light type="spot" color="#fff9f0" intensity="2.8"
+    position="3.5 4.3 1.2"
+    target="#aw3-target"
+    penumbra="0.45" angle="20"
+    cast-shadow="true">
+  </a-light>
+  <a-entity id="aw3-target" position="2.8 1.55 -0.5"></a-entity>
+
+  <!-- Art 4 (Wall Painting, back) -->
+  <a-light type="spot" color="#fff4e0" intensity="2.2"
+    position="0 4.3 -4.2"
+    target="#aw4-target"
+    penumbra="0.55" angle="28">
+  </a-light>
+  <a-entity id="aw4-target" position="0 2.2 -6.3"></a-entity>
+
+
+  <!-- ═══════════════════════════════════════════
+       TRACK LIGHTING SYSTEM (ceiling fixtures)
+  ═══════════════════════════════════════════ -->
+  <!-- Main track rail -->
+  <a-box position="0 4.52 0" width="14" height="0.055" depth="0.07"
+    mixin="m-dark">
+  </a-box>
+  <!-- Secondary rail (wall painting) -->
+  <a-box position="0 4.52 -4.4" width="6" height="0.055" depth="0.07"
+    mixin="m-dark">
+  </a-box>
+
+  <!-- Track fixtures (head) -->
+  <a-entity id="fixtures">
+    <a-cylinder radius="0.045" height="0.20" position="-5.0 4.41 0"   material="color:#0e0e0e; metalness:0.9; roughness:0.1" rotation="0 0 -15"></a-cylinder>
+    <a-cylinder radius="0.045" height="0.20" position="-2.2 4.41 0"   material="color:#0e0e0e; metalness:0.9; roughness:0.1" rotation="0 0 -8"></a-cylinder>
+    <a-cylinder radius="0.045" height="0.20" position=" 0.3 4.41 0"   material="color:#0e0e0e; metalness:0.9; roughness:0.1"></a-cylinder>
+    <a-cylinder radius="0.045" height="0.20" position=" 2.8 4.41 0"   material="color:#0e0e0e; metalness:0.9; roughness:0.1" rotation="0 0  8"></a-cylinder>
+    <a-cylinder radius="0.045" height="0.20" position=" 5.0 4.41 0"   material="color:#0e0e0e; metalness:0.9; roughness:0.1" rotation="0 0  15"></a-cylinder>
+    <a-cylinder radius="0.045" height="0.20" position="-1.2 4.41 -4.4" material="color:#0e0e0e; metalness:0.9; roughness:0.1"></a-cylinder>
+    <a-cylinder radius="0.045" height="0.20" position=" 1.2 4.41 -4.4" material="color:#0e0e0e; metalness:0.9; roughness:0.1"></a-cylinder>
+    <!-- bulb tips -->
+    <a-sphere radius="0.028" position="-5.0 4.30 0"   material="color:#fffde8; emissive:#fffde8; emissiveIntensity:2"></a-sphere>
+    <a-sphere radius="0.028" position="-2.2 4.30 0"   material="color:#fffde8; emissive:#fffde8; emissiveIntensity:2"></a-sphere>
+    <a-sphere radius="0.028" position=" 0.3 4.30 0"   material="color:#fffde8; emissive:#fffde8; emissiveIntensity:2"></a-sphere>
+    <a-sphere radius="0.028" position=" 2.8 4.30 0"   material="color:#fffde8; emissive:#fffde8; emissiveIntensity:2"></a-sphere>
+    <a-sphere radius="0.028" position=" 5.0 4.30 0"   material="color:#fffde8; emissive:#fffde8; emissiveIntensity:2"></a-sphere>
+    <a-sphere radius="0.028" position="-1.2 4.30 -4.4" material="color:#fffde8; emissive:#fffde8; emissiveIntensity:2"></a-sphere>
+    <a-sphere radius="0.028" position=" 1.2 4.30 -4.4" material="color:#fffde8; emissive:#fffde8; emissiveIntensity:2"></a-sphere>
+  </a-entity>
+
+
+  <!-- ═══════════════════════════════════════════
+       PEDESTAL HELPER MACRO (inline)
+       ชิ้นงาน 1 — Torus Knot "Eternal Recursion"
+  ═══════════════════════════════════════════ -->
+  <a-entity id="aw1" position="-2.8 0 -0.5">
+
+    <!-- Pedestal: base → column → top cap -->
+    <a-cylinder position="0 0.04 0"  radius="0.32" height="0.08" segments-radial="32" mixin="m-ped"></a-cylinder>
+    <a-cylinder position="0 0.55 0"  radius="0.21" height="0.90" segments-radial="32" mixin="m-ped" cast-shadow="true"></a-cylinder>
+    <a-cylinder position="0 1.04 0"  radius="0.26" height="0.06" segments-radial="32" mixin="m-ped"></a-cylinder>
+    <!-- subtle shadow plane under pedestal -->
+    <a-circle position="0 0.002 0" rotation="-90 0 0" radius="0.38"
+      material="color:#000; opacity:0.06; transparent:true">
+    </a-circle>
+
+    <!-- Museum wall card (petite label on pedestal) -->
+    <a-plane position="0 0.84 0.85" width="0.42" height="0.26"
+      material="color:#f2f0ea; roughness:1; side:double">
+    </a-plane>
+    <a-text value="001" align="center" color="#999" font="dejavu"
+      width="0.3" position="0 0.96 0.86" wrap-count="8">
+    </a-text>
+
+    <!-- ARTWORK floating above pedestal -->
+    <a-entity position="0 1.6 0" float-idle="speed:3200; amp:0.07; phase:0">
+      <a-torus-knot class="interactive"
+        radius="0.24" radius-tubular="0.046"
+        p="3" q="5" segments-radial="128" segments-tubular="22"
+        material="color:#c8a040; metalness:0.93; roughness:0.07; emissive:#7a5808; emissiveIntensity:0.18"
+        spin-idle="speed:14000"
+        cast-shadow="true"
+        artwork="num:No. 001 — 2025;
+          title:Eternal Recursion;
+          artist:หอศิลป์ลอยฟ้า;
+          year:2025;
+          medium:Gold-cast 3D Topology;
+          desc:เรขาคณิตทองคำสามมิติ สร้างจากสมการ Torus Knot p:3, q:5 สัญลักษณ์ของวัฏจักรที่ซ้อนทับอย่างไม่มีที่สิ้นสุด — ทองคำเป็นตัวกลางระหว่างกาลเวลาและความงาม">
+      </a-torus-knot>
+    </a-entity>
+
+  </a-entity>
+
+
+  <!-- ═══ ARTWORK 2 — Diamond "Pure Geometry" ═══ -->
+  <a-entity id="aw2" position="0 0 -0.5">
+
+    <a-cylinder position="0 0.04 0"  radius="0.32" height="0.08" segments-radial="32" mixin="m-ped"></a-cylinder>
+    <a-cylinder position="0 0.55 0"  radius="0.21" height="0.90" segments-radial="32" mixin="m-ped" cast-shadow="true"></a-cylinder>
+    <a-cylinder position="0 1.04 0"  radius="0.26" height="0.06" segments-radial="32" mixin="m-ped"></a-cylinder>
+    <a-circle position="0 0.002 0" rotation="-90 0 0" radius="0.38"
+      material="color:#000; opacity:0.06; transparent:true">
+    </a-circle>
+
+    <a-plane position="0 0.84 0.85" width="0.42" height="0.26"
+      material="color:#f2f0ea; roughness:1; side:double">
+    </a-plane>
+    <a-text value="002" align="center" color="#999" font="dejavu"
+      width="0.3" position="0 0.96 0.86" wrap-count="8">
+    </a-text>
+
+    <a-entity position="0 1.62 0" float-idle="speed:2700; amp:0.09; phase:2.1">
+      <!-- Double octahedron (diamond) -->
+      <a-octahedron class="interactive"
+        radius="0.3"
+        material="color:#f0f4ff; opacity:0.85; transparent:true; metalness:0.04; roughness:0.01; emissive:#d8e8ff; emissiveIntensity:0.18"
+        spin-idle="speed:20000"
+        cast-shadow="true"
+        artwork="num:No. 002 — 2025;
+          title:Pure Geometry;
+          artist:หอศิลป์ลอยฟ้า;
+          year:2025;
+          medium:Crystal Facet Simulation · Polished Quartz;
+          desc:รูปทรง Diamond Form ที่ผ่านการเจียระไนอย่างแม่นยำ สำรวจสัจธรรมของแสงที่หักเหผ่านผลึก ความบริสุทธิ์ที่ซ่อนอยู่ในความโปร่งแสง">
+      </a-octahedron>
+      <!-- inner glowing core -->
+      <a-sphere radius="0.07"
+        material="color:#fff; emissive:#fff; emissiveIntensity:3.5; opacity:0.75; transparent:true"
+        breathe="speed:1700; amp:0.28">
+      </a-sphere>
+    </a-entity>
+
+  </a-entity>
+
+
+  <!-- ═══ ARTWORK 3 — Torus Ring "Infinite Surface" ═══ -->
+  <a-entity id="aw3" position="2.8 0 -0.5">
+
+    <a-cylinder position="0 0.04 0"  radius="0.32" height="0.08" segments-radial="32" mixin="m-ped"></a-cylinder>
+    <a-cylinder position="0 0.55 0"  radius="0.21" height="0.90" segments-radial="32" mixin="m-ped" cast-shadow="true"></a-cylinder>
+    <a-cylinder position="0 1.04 0"  radius="0.26" height="0.06" segments-radial="32" mixin="m-ped"></a-cylinder>
+    <a-circle position="0 0.002 0" rotation="-90 0 0" radius="0.38"
+      material="color:#000; opacity:0.06; transparent:true">
+    </a-circle>
+
+    <a-plane position="0 0.84 0.85" width="0.42" height="0.26"
+      material="color:#f2f0ea; roughness:1; side:double">
+    </a-plane>
+    <a-text value="003" align="center" color="#999" font="dejavu"
+      width="0.3" position="0 0.96 0.86" wrap-count="8">
+    </a-text>
+
+    <!--
+      FIX: ย้าย initial rotation ออกจาก entity ที่ spin-idle ทำงาน
+      — ใส่ rotation ที่ wrapper entity แทน
+    -->
+    <a-entity position="0 1.65 0" float-idle="speed:3500; amp:0.065; phase:4.2">
+      <a-entity rotation="70 0 0">
+        <a-torus class="interactive"
+          radius="0.28" radius-tubular="0.048"
+          segments-radial="96" segments-tubular="20"
+          material="color:#b8b0a8; metalness:0.75; roughness:0.12; emissive:#504844; emissiveIntensity:0.12"
+          spin-idle="speed:11000"
+          cast-shadow="true"
+          artwork="num:No. 003 — 2025;
+            title:Infinite Surface;
+            artist:หอศิลป์ลอยฟ้า;
+            year:2025;
+            medium:Brushed Steel Simulation;
+            desc:วงแหวนสแตนเลสขัดเงา แรงบันดาลใจจาก Möbius Strip พื้นผิวที่ไม่มีต้นและปลาย หมุนอย่างสม่ำเสมอในอวกาศ สัญลักษณ์ของความต่อเนื่องนิรันดร์">
+        </a-torus>
+      </a-entity>
+    </a-entity>
+
+  </a-entity>
+
+
+  <!-- ═══ ARTWORK 4 — Wall Painting "Composition in Void" ═══ -->
+  <a-entity id="aw4" position="0 2.25 -6.32">
+
+    <!-- Frame (dark wood / black metal) -->
+    <a-plane width="3.6" height="2.4"
+      material="color:#151210; roughness:0.5; metalness:0.35">
+    </a-plane>
+    <!-- Mat board (inner white border) -->
+    <a-plane width="3.38" height="2.22" position="0 0 0.005"
+      material="color:#f0ede6; roughness:1">
+    </a-plane>
+    <!-- Canvas -->
+    <a-plane width="3.1" height="1.96" position="0 0.01 0.012"
+      class="interactive"
+      material="color:#080808; roughness:0.98; metalness:0"
+      artwork="num:No. 004 — 2025;
+        title:Composition in Void;
+        artist:หอศิลป์ลอยฟ้า;
+        year:2025;
+        medium:Generative Geometry · Acrylic on Canvas;
+        desc:องค์ประกอบทรงเรขาคณิตบนพื้นดำสนิท วงกลม เส้นตรง และสี่เหลี่ยม วางตัวกันด้วยความสมดุลเชิงดุลยภาพ — ความว่างเปล่าเองก็คือองค์ประกอบ">
+    </a-plane>
+
+    <!-- Painting composition elements -->
+    <!-- off-center circle -->
+    <a-torus position="-0.55 0.22 0.02" rotation="0 0 0"
+      radius="0.56" radius-tubular="0.008"
+      material="color:#c8c0a0; emissive:#c8c0a0; emissiveIntensity:0.22; opacity:0.55; transparent:true">
+    </a-torus>
+    <!-- small solid disk -->
+    <a-circle position="-0.42 0.3 0.022" radius="0.14"
+      material="color:#887860; emissive:#887860; emissiveIntensity:0.18">
+    </a-circle>
+    <!-- long horizontal line -->
+    <a-box position="0.1 -0.52 0.022" width="2.5" height="0.007" depth="0.003"
+      material="color:#d0c8a8; emissive:#d0c8a8; emissiveIntensity:0.18">
+    </a-box>
+    <!-- short vertical accent -->
+    <a-box position="0.72 0.28 0.022" width="0.006" height="1.1" depth="0.003"
+      material="color:#c8c0a0; emissive:#c8c0a0; emissiveIntensity:0.12; opacity:0.45; transparent:true">
+    </a-box>
+    <!-- small square accent -->
+    <a-box position="0.74 0.6 0.026" width="0.14" height="0.14" depth="0.004"
+      material="color:#b89850; emissive:#b89850; emissiveIntensity:0.3">
+    </a-box>
+    <!-- tiny dot cluster -->
+    <a-sphere radius="0.022" position="1.1 -0.2 0.022"
+      material="color:#d0c8a8; emissive:#d0c8a8; emissiveIntensity:0.3">
+    </a-sphere>
+    <a-sphere radius="0.015" position="1.18 -0.28 0.022"
+      material="color:#d0c8a8; emissive:#d0c8a8; emissiveIntensity:0.25">
+    </a-sphere>
+
+    <!-- Picture light (bar above painting) -->
+    <a-box position="0 1.28 0.04" width="2.8" height="0.055" depth="0.08"
+      mixin="m-dark">
+    </a-box>
+    <a-box position="0 1.24 0.09" width="2.6" height="0.022" depth="0.008"
+      material="color:#fffbea; emissive:#fffbea; emissiveIntensity:1.5">
+    </a-box>
+
+    <!-- Museum label beneath painting -->
+    <a-plane position="0 -1.4 0.015" width="0.85" height="0.28"
+      material="color:#f2f0ea; roughness:1">
+    </a-plane>
+    <a-text value="004  ·  Composition in Void  ·  2025"
+      align="center" color="#777" font="dejavu"
+      width="0.72" position="0 -1.4 0.028" wrap-count="32">
+    </a-text>
+
+  </a-entity>
+
+
+  <!-- ═══════════════════════════════════════════
+       BENCH (gallery seating)
+  ═══════════════════════════════════════════ -->
+  <a-entity position="0 0 3.2">
+    <!-- seat (wood) -->
+    <a-box width="2.0" height="0.055" depth="0.48" position="0 0.47 0"
+      material="color:#8a7a60; roughness:0.75; metalness:0.04" cast-shadow="true">
+    </a-box>
+    <!-- metal legs (4) -->
+    <a-box width="0.05" height="0.45" depth="0.045" position="-0.88 0.225  0.19" mixin="m-dark"></a-box>
+    <a-box width="0.05" height="0.45" depth="0.045" position=" 0.88 0.225  0.19" mixin="m-dark"></a-box>
+    <a-box width="0.05" height="0.45" depth="0.045" position="-0.88 0.225 -0.19" mixin="m-dark"></a-box>
+    <a-box width="0.05" height="0.45" depth="0.045" position=" 0.88 0.225 -0.19" mixin="m-dark"></a-box>
+    <!-- crossbar -->
+    <a-box width="1.76" height="0.03" depth="0.03" position="0 0.12 0.19" mixin="m-dark"></a-box>
+    <a-box width="1.76" height="0.03" depth="0.03" position="0 0.12 -0.19" mixin="m-dark"></a-box>
+  </a-entity>
+
+
+  <!-- ═══════════════════════════════════════════
+       ENTRANCE / GALLERY NAME WALL
+  ═══════════════════════════════════════════ -->
+  <a-entity position="-7.6 2.1 3.0">
+    <!-- recessed panel on left wall -->
+    <a-plane width="2.8" height="1.8" rotation="0 90 0"
+      material="color:#ede9e2; roughness:1">
+    </a-plane>
+    <a-text value="THE\nFLOATING\nGALLERY"
+      align="left" color="#1a1a1a" font="dejavu"
+      width="2.2" wrap-count="14"
+      position="-0.6 0.22 0.01" rotation="0 90 0">
+    </a-text>
+    <a-text value="Collection I  ·  2025\nหอศิลป์ลอยฟ้า"
+      align="left" color="#aaa" font="dejavu"
+      width="1.8" wrap-count="26"
+      position="-0.6 -0.5 0.01" rotation="0 90 0">
+    </a-text>
+    <!-- decorative rule -->
+    <a-box position="-0.61 -0.15 0.01" width="0.005" height="0.9" depth="0.8"
+      rotation="0 90 0"
+      material="color:#1a1a1a; opacity:0.2; transparent:true">
+    </a-box>
+  </a-entity>
+
+
+  <!-- ═══════════════════════════════════════════
+       TELEPORT SPOTS
+       FIX: วงแหวน visible + animation หมุน เพื่อ UX ชัดเจน
+  ═══════════════════════════════════════════ -->
+
+  <!-- Artwork 1 -->
+  <a-torus class="interactive" position="-2.8 0.015 1.6"
+    rotation="-90 0 0" radius="0.32" radius-tubular="0.012"
+    material="color:#c8a040; opacity:0.35; transparent:true; emissive:#c8a040; emissiveIntensity:0.4"
+    animation__spin="property:rotation; from:-90 0 0; to:-90 360 0; dur:5000; easing:linear; loop:true"
+    teleport-to="pos:-2.8 0 1.9">
+  </a-torus>
+  <a-circle position="-2.8 0.01 1.6" rotation="-90 0 0" radius="0.32"
+    material="color:#c8a040; opacity:0.06; transparent:true">
+  </a-circle>
+
+  <!-- Artwork 2 -->
+  <a-torus class="interactive" position="0 0.015 1.6"
+    rotation="-90 0 0" radius="0.32" radius-tubular="0.012"
+    material="color:#c0ccff; opacity:0.35; transparent:true; emissive:#c0ccff; emissiveIntensity:0.35"
+    animation__spin="property:rotation; from:-90 0 0; to:-90 360 0; dur:5000; easing:linear; loop:true"
+    teleport-to="pos:0 0 1.9">
+  </a-torus>
+  <a-circle position="0 0.01 1.6" rotation="-90 0 0" radius="0.32"
+    material="color:#c0ccff; opacity:0.06; transparent:true">
+  </a-circle>
+
+  <!-- Artwork 3 -->
+  <a-torus class="interactive" position="2.8 0.015 1.6"
+    rotation="-90 0 0" radius="0.32" radius-tubular="0.012"
+    material="color:#b0a898; opacity:0.35; transparent:true; emissive:#b0a898; emissiveIntensity:0.3"
+    animation__spin="property:rotation; from:-90 0 0; to:-90 360 0; dur:5000; easing:linear; loop:true"
+    teleport-to="pos:2.8 0 1.9">
+  </a-torus>
+  <a-circle position="2.8 0.01 1.6" rotation="-90 0 0" radius="0.32"
+    material="color:#b0a898; opacity:0.06; transparent:true">
+  </a-circle>
+
+  <!-- Wall painting -->
+  <a-torus class="interactive" position="0 0.015 -3.2"
+    rotation="-90 0 0" radius="0.32" radius-tubular="0.012"
+    material="color:#c8c0a0; opacity:0.35; transparent:true; emissive:#c8c0a0; emissiveIntensity:0.3"
+    animation__spin="property:rotation; from:-90 0 0; to:-90 360 0; dur:5000; easing:linear; loop:true"
+    teleport-to="pos:0 0 -2.6">
+  </a-torus>
+  <a-circle position="0 0.01 -3.2" rotation="-90 0 0" radius="0.32"
+    material="color:#c8c0a0; opacity:0.06; transparent:true">
+  </a-circle>
+
+  <!-- Return to entrance -->
+  <a-torus class="interactive" position="0 0.015 5.2"
+    rotation="-90 0 0" radius="0.42" radius-tubular="0.01"
+    material="color:#ddd8cc; opacity:0.25; transparent:true"
+    animation__spin="property:rotation; from:-90 0 0; to:-90 360 0; dur:7000; easing:linear; loop:true"
+    teleport-to="pos:0 0 6">
+  </a-torus>
+
+</a-scene>
+</body>
+</html>
